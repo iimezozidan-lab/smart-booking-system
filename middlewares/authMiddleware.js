@@ -54,11 +54,3 @@ module.exports = {
     authenticateToken,
     authorizeAdmin
 };
-Volume in drive C has no label.
- Volume Serial Number is 0C34-CB9F
-
- Directory of C:\Windows\System32\smart-booking-api
-
-
- Directory of \\.
-

@@ -5,62 +5,17 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 
-function authenticateToken(req, res, next) {
+const pool = require('./config/db');
 
-    const authHeader = req.headers['authorization'];
-
-    const token = authHeader && authHeader.split(' ')[1];
-
-    if (!token) {
-
-        return res.status(401).json({
-            error: 'Access Denied'
-        });
-
-    }
-
-    jwt.verify(
-        token,
-        process.env.JWT_SECRET,
-        (err, user) => {
-
-            if (err) {
-
-                return res.status(403).json({
-                    error: 'Invalid Token'
-                });
-
-            }
-
-            req.user = user;
-
-            next();
-
-        }
-    );
-
-}
-
-function authorizeAdmin(req, res, next) {
-
-    if (req.user.role !== 'admin') {
-
-        return res.status(403).json({
-            error: 'Admin Access Only'
-        });
-
-    }
-
-    next();
-
-}
-
-
+const {
+    authenticateToken,
+    authorizeAdmin
+} = require('./middlewares/authMiddleware');
 const app = express();
 
 app.use(express.json());
 
-const pool = require('./config/db');
+
 
 app.get('/', (req, res) => {
     res.send('Smart Booking API Running');
@@ -334,18 +289,27 @@ app.post('/register', async (req, res) => {
 
     try {
 
-        const { username, email, password } = req.body;
+        const { username, email, password, role } = req.body;
+const checkUser = await pool.query(
+    'SELECT * FROM users WHERE email = $1',
+    [email]
+);
 
-        const hashedPassword = await bcrypt.hash(password, 10);
+if (checkUser.rows.length > 0) {
+    return res.status(400).json({
+        error: 'Email already exists'
+    });
+}
 
-        const result = await pool.query(
-            `INSERT INTO users
-            (username, email, password)
-            VALUES ($1, $2, $3)
-            RETURNING id, username, email`,
-            [username, email, hashedPassword]
-        );
+const hashedPassword = await bcrypt.hash(password, 10);
 
+const result = await pool.query(
+    `INSERT INTO users
+    (username, email, password, role)
+    VALUES ($1, $2, $3, $4)
+    RETURNING id, username, email, role`,
+    [username, email, hashedPassword, role || 'user']
+);
         res.json(result.rows[0]);
 
     } catch (err) {
